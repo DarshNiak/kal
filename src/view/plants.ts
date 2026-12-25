@@ -58,7 +58,11 @@ export class PlantView {
     }
   }
 
-  update(grid: Grid, time: number, heightAt: (x: number, z: number) => number): void {
+  reset(): void {
+    this.born.fill(-1);
+  }
+
+  update(grid: Grid, time: number, heightAt: (x: number, z: number) => number, squash: number): void {
     for (const s of this.shapes) s.begin();
     let shown = 0;
     for (let c = 0; c < LAYER; c++) {
@@ -80,7 +84,7 @@ export class PlantView {
       const x = toMetres(c % N) + (h2 - 0.5) * 0.4;
       const z = toMetres(Math.floor(c / N)) + (((h * 57.3) % 1) - 0.5) * 0.4;
       const sway = 1 + 0.03 * Math.sin(time * 2 + h * 40);
-      const wide = size * Math.min(1, t * 6) * (2 - pop) * sway;
+      const wide = size * Math.min(1, t * 6) * (2 - pop) * sway * (1 + 0.9 * squash); // pressed plants spread out
       this.shapes[Math.floor(h2 * 2.999)]!.push(x, heightAt(x, z) - 0.05, z, wide, size * pop, wide, this.white, 0.9 + 0.2 * h2, h * 60);
     }
     for (const s of this.shapes) s.end();

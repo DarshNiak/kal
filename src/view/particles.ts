@@ -10,13 +10,19 @@ const L = TUNING.look;
 const S = TUNING.sky;
 const J = TUNING.jars;
 const POOL = L.particles;
+const DUST = 5;
 
 export const toMetres = (cell: number): number => (cell + 0.5 - N / 2) * G.cellWidth;
 
 /** Everything that flies: the pour, sky blobs, loose grains, and grains going over the edge. */
 export class ParticleView {
+  /** Things that fly free. */
   readonly group = new THREE.Group();
-  private readonly beads = new Beads(roundPebble(0), L.maxBeads);
+  /** Grains that belong to the pile, and are squashed with it. */
+  readonly pile = new THREE.Group();
+  private readonly loosened = new Beads(roundPebble(0), L.maxBeads);
+  private readonly flying = new Beads(roundPebble(0), POOL);
+  private beads = this.loosened;
   private readonly balls = new Beads(roundPebble(3), S.order.length);
   private readonly colours = [
     new THREE.Color(TUNING.colours.clay),
@@ -24,12 +30,14 @@ export class ParticleView {
     new THREE.Color(TUNING.colours.water),
     new THREE.Color(TUNING.colours.seed),
     new THREE.Color(TUNING.colours.plant),
+    new THREE.Color(TUNING.colours.dustPale),
   ];
 
   // Particle pool
   private readonly p = new Float32Array(POOL * 3);
   private readonly v = new Float32Array(POOL * 3);
   private readonly life = new Float32Array(POOL);
+  private readonly weight = new Float32Array(POOL);
   private readonly size = new Float32Array(POOL);
   private readonly kind = new Uint8Array(POOL);
   private next = 0;
@@ -39,12 +47,26 @@ export class ParticleView {
   private landedSeen = 0;
 
   constructor() {
-    this.beads.mesh.castShadow = true;
-    this.balls.mesh.castShadow = true;
-    this.group.add(this.beads.mesh, this.balls.mesh);
+    this.loosened.mesh.castShadow = this.flying.mesh.castShadow = this.balls.mesh.castShadow = true;
+    this.group.add(this.flying.mesh, this.balls.mesh);
+    this.pile.add(this.loosened.mesh);
   }
 
-  private spawn(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number): void {
+  reset(): void {
+    this.spillSeen = this.landedSeen = 0;
+  }
+
+  /** A ring of dust shoots out from the edge at height y. */
+  burst(y: number): void {
+    const r = G.radius * G.cellWidth + 0.5;
+    for (let k = 0; k < TUNING.slam.dust; k++) {
+      const a = ((k + this.rng.next()) / TUNING.slam.dust) * Math.PI * 2;
+      const v = this.rng.range(7, 17);
+      this.spawn(DUST, Math.cos(a) * r, y + this.rng.range(-0.7, 0.7), Math.sin(a) * r, Math.cos(a) * v, this.rng.range(0.5, 5), Math.sin(a) * v, this.rng.range(0.45, 0.95), this.rng.range(0.25, 0.75), 0.25);
+    }
+  }
+
+  private spawn(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, weight = 1): void {
     const i = this.next;
     this.next = (i + 1) % POOL;
     this.kind[i] = kind;
@@ -56,13 +78,18 @@ export class ParticleView {
     this.v[i * 3 + 2] = vz;
     this.life[i] = life;
     this.size[i] = size;
+    this.weight[i] = weight;
   }
 
   update(day: Day, alpha: number, dt: number, heightAt: (x: number, z: number) => number): void {
-    this.beads.begin();
     this.spills(day);
     this.landings(day);
+    this.beads = this.flying;
+    this.beads.begin();
     this.pool(dt);
+    this.beads.end();
+    this.beads = this.loosened;
+    this.beads.begin();
     this.stream(day, alpha, heightAt);
     this.loose(day, alpha);
     this.beads.end();
@@ -174,7 +201,12 @@ export class ParticleView {
       if (life[i]! <= 0) continue;
       life[i]! -= dt;
       const j = i * 3;
-      v[j + 1]! -= L.gravity * dt;
+      v[j + 1]! -= L.gravity * this.weight[i]! * dt;
+      if (this.kind[i] === DUST) {
+        const drag = Math.exp(-dt * 4);
+        v[j]! *= drag;
+        v[j + 2]! *= drag;
+      }
       p[j]! += v[j]! * dt;
       p[j + 1]! += v[j + 1]! * dt;
       p[j + 2]! += v[j + 2]! * dt;

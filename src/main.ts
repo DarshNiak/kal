@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { Day } from './game/loop';
+import { Sound } from './audio';
+import { Game } from './game/loop';
+import { newFrame, pressFrame } from './game/timeline';
+import { vibrate } from './haptics';
 import { Input } from './input';
+import { starterLayers } from './sim/starter';
 import { TUNING } from './tuning';
 import { CameraRig } from './view/camera';
+import { CordView } from './view/cord';
 import { JarView } from './view/jars';
 import { ParticleView } from './view/particles';
 import { PlantView } from './view/plants';
 import { SkyView } from './view/sky';
+import { SunView } from './view/sun';
 import { TopView } from './view/top';
 import { TowerView } from './view/tower';
 
@@ -21,40 +27,86 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const C = TUNING.colours;
+const K = TUNING.look;
 const scene = new THREE.Scene();
-const sun = new THREE.DirectionalLight(C.sunLight, TUNING.look.sunStrength);
-sun.position.fromArray(TUNING.look.sunFrom);
-sun.castShadow = true;
-sun.shadow.mapSize.set(TUNING.look.shadowMap, TUNING.look.shadowMap);
-sun.shadow.normalBias = 0.12;
-sun.shadow.bias = -0.0006;
-sun.shadow.radius = 3;
-const box = sun.shadow.camera;
+const light = new THREE.DirectionalLight(C.sunLight, K.sunStrength);
+light.castShadow = true;
+light.shadow.mapSize.set(K.shadowMap, K.shadowMap);
+light.shadow.normalBias = 0.12;
+light.shadow.bias = -0.0006;
+light.shadow.radius = 3;
+const box = light.shadow.camera;
 box.left = box.bottom = -18;
 box.right = box.top = 18;
 box.near = 5;
 box.far = 75;
-scene.add(sun, new THREE.HemisphereLight(C.skyFill, C.groundFill, TUNING.look.skyStrength));
+const fill = new THREE.HemisphereLight(C.skyFill, C.groundFill, K.skyStrength);
+const dayLight = new THREE.Color(C.sunLight);
+const duskLight = new THREE.Color(C.duskLight);
+const dayFrom = new THREE.Vector3().fromArray(K.sunFrom);
+const duskFrom = new THREE.Vector3().fromArray(K.duskSunFrom);
 
 const rig = new CameraRig();
 const sky = new SkyView();
+const sunView = new SunView();
 const island = new THREE.Group();
+/** Everything lying on the clay: it goes flat as one piece. */
+const pile = new THREE.Group();
 const top = new TopView();
-const tower = new TowerView();
+const tower = new TowerView(sky);
 const particles = new ParticleView();
 const plants = new PlantView();
-island.add(top.group, tower.group, particles.group, plants.group);
-scene.add(sky.mesh, island);
+pile.add(top.group, plants.group, particles.pile);
+island.add(tower.group, pile, particles.group);
+scene.add(sky.mesh, light, fill, island, sunView.group);
+for (const l of starterLayers(K.towerLayers)) tower.add(l);
 
+const sound = new Sound();
+const S = TUNING.slam;
+const now = newFrame();
+/** Height of clay and piles when the cord was let go. */
+let full = 0;
+/** The camera and light at the end of the Press, to come back from. */
+let leaveSwing = 0;
+let leavePride = 0;
+let leaveDusk = 0;
+
+const game = new Game(seed, {
+  armed() {
+    sound.click();
+    vibrate(TUNING.cord.clickVibrateMs);
+  },
+  press() {
+    document.body.classList.add('pressing'); // nothing in front of the show
+    input.release();
+    sound.thump(S.slamEnd / 1000);
+    full = K.bedThickness + game.day.grid.pile.reduce((a, b) => Math.max(a, b), 0) * TUNING.grid.cellHeight;
+    tower.preview(game.current!);
+  },
+  impact: () => vibrate(S.vibrateMs),
+  burst: () => particles.burst(-K.bedThickness + S.squashTo / 2),
+  newDay() {
+    document.body.classList.remove('pressing');
+    leaveSwing = now.swing;
+    leavePride = now.pride;
+    leaveDusk = 1;
+    tower.add(game.layers[game.layers.length - 1]!);
+    top.reset();
+    plants.reset();
+    particles.reset();
+  },
+});
 const jars = new JarView(document.querySelector('#jars')!);
-const input = new Input(canvas, rig, top, jars);
-const day = new Day(seed);
+const input = new Input(canvas, rig, top, jars, game);
+const cord = new CordView(document.querySelector('#cord')!, game);
 const heightAt = top.heightAt.bind(top);
+
+for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, () => sound.unlock(), true);
 
 function resize(): void {
   renderer.setPixelRatio(Math.min(TUNING.camera.maxPixelRatio, window.devicePixelRatio || 1));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  rig.resize(window.innerWidth, window.innerHeight);
+  rig.resize(window.innerWidth, window.innerHeight, document.querySelector<HTMLElement>('#safe')!.offsetHeight);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -64,33 +116,78 @@ let last = -1;
 let time = 0;
 let backlog = 0;
 
-function frame(now: number): void {
+function frame(at: number): void {
   requestAnimationFrame(frame);
   // The first frame after a pause counts as one ordinary frame, so nothing jumps.
-  const dt = last < 0 ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
-  last = now;
-  time += dt;
+  const dt = last < 0 ? 1 / 60 : Math.min(0.1, (at - last) / 1000);
+  last = at;
 
-  input.update(day, dt);
-  backlog += dt;
-  for (let n = 0; backlog >= stepTime && n < TUNING.grid.maxStepsPerFrame; n++) {
-    day.advance();
-    backlog -= stepTime;
+  cord.update(dt);
+  game.update(dt * 1000);
+  const { day } = game;
+  const f = game.pressing ? pressFrame(game.clock, full, now) : null;
+  const move = f?.frozen || game.held ? 0 : dt; // the Freeze stops everything that moves
+  time += move;
+
+  input.update(dt);
+  let alpha = 1;
+  if (!f) {
+    backlog += dt;
+    for (let n = 0; backlog >= stepTime && n < TUNING.grid.maxStepsPerFrame; n++) {
+      day.advance();
+      backlog -= stepTime;
+    }
+    if (backlog >= stepTime) backlog = 0;
+    alpha = backlog / stepTime;
   }
-  if (backlog >= stepTime) backlog = 0;
-  const alpha = backlog / stepTime;
 
-  // Dough rising: the clay puffs up past full height and settles.
-  const t = Math.min(1, (time * 1000) / TUNING.day.puffMs);
-  const puff = t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-  tower.bed.scale.y = Math.max(0.02, puff);
-  top.group.position.y = -TUNING.look.bedThickness * (1 - puff);
+  // How far the camera and light still are from the ordinary view.
+  const back = Math.min(1, game.dayTime / TUNING.day.cameraReturnMs);
+  const away = 1 - back * back * (3 - 2 * back);
+  const dusk = f ? 1 : Math.max(game.pull, leaveDusk * away);
+  const dim = f ? f.light : 1;
 
+  // Heights: the clay bed, and what lies on it.
+  let bed: number = K.bedThickness;
+  let scale = 1;
+  let squash = 0;
+  let wide = 1;
+  if (f) {
+    squash = f.squash;
+    wide = 1 + f.bulge;
+    // Bed and pile share the total thickness; the pile gives way completely.
+    const pileHeight = full - K.bedThickness;
+    const stretch = f.thickness > full ? f.thickness / full : 1 + S.stretch;
+    scale = Math.max(0.004, stretch * (1 - squash));
+    bed = squash > 0 ? f.thickness - pileHeight * stretch * (1 - squash) : K.bedThickness * stretch;
+  } else {
+    // Dough rising: the clay puffs up past full height and settles.
+    const t = Math.min(1, game.dayTime / TUNING.day.puffMs);
+    bed *= t >= 1 ? 1 : Math.max(0.01, 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
+  }
+  const lift = !f && game.layers.length ? K.layerThickness * away : 0;
+  tower.update(bed, squash, wide, lift, input.turn, f);
+  pile.position.y = -K.bedThickness + lift + bed + 0.01;
+  pile.scale.set(wide, scale, wide);
+
+  const tremble = game.armed ? TUNING.cord.tremble : 0;
+  island.position.set(tremble * Math.sin(time * 71), tremble * Math.sin(time * 97), 0);
   island.rotation.y = input.turn;
-  top.update(day.grid, dt, time);
-  particles.update(day, alpha, dt, heightAt);
-  plants.update(day.grid, time, heightAt);
-  sky.update(time, window.innerWidth / window.innerHeight);
+
+  top.update(day.grid, move, time);
+  particles.update(day, alpha, move, heightAt);
+  plants.update(day.grid, time, heightAt, squash);
+  sky.update(time, window.innerWidth / window.innerHeight, dusk, dim);
+
+  light.position.lerpVectors(dayFrom, duskFrom, dusk);
+  light.color.lerpColors(dayLight, duskLight, dusk);
+  light.intensity = K.sunStrength * dim;
+  fill.intensity = K.skyStrength * dim;
+  if (f) rig.pose(f.swing, f.pride, f.shakeX, f.shakeY);
+  else rig.pose(leaveSwing * away, leavePride * away, 0, 0);
+  const rise = game.layers.length ? back : 1;
+  sunView.update(rig.sunHigh, rig.sunSize, f ? 1 : game.pull, -K.bedThickness + (f ? f.thickness : 0), rise, f, rig.camera);
+
   jars.update(day.jars, day.pouring, time, dt);
   renderer.render(scene, rig.camera);
 }
@@ -98,7 +195,13 @@ requestAnimationFrame(frame);
 
 document.addEventListener('visibilitychange', () => {
   last = -1;
-  if (document.hidden) input.release();
+  if (document.hidden) {
+    input.release();
+    cord.cancel();
+    sound.pause();
+  } else {
+    sound.resume();
+  }
 });
 
-if (debug) void import('./debug').then((m) => m.installDebug(day, renderer));
+if (debug) void import('./debug').then((m) => m.installDebug(game, now, renderer));

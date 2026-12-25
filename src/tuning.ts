@@ -29,11 +29,6 @@ export const TUNING = {
     grainsPerStep: 33,
     pourWidth: 5, // cells
     flightSteps: 8, // steps between leaving the jar and landing
-    /**
-     * TEMPORARY, until the Press exists (M4): there is no new day yet to refill
-     * the jars, so a jar that is not pouring refills by this many grains a step.
-     */
-    refillPerStep: 45,
   },
   press: {
     wedges: 64,
@@ -42,7 +37,65 @@ export const TUNING = {
     epsilon: 0.000001,
     fullTotal: 200,
   },
-  day: { puffMs: 600 },
+  day: { puffMs: 600, cameraReturnMs: 700 },
+  cord: {
+    startHeight: 0.58, // share of screen height
+    travel: 0.26, // share of screen height
+    resistance: 0.45,
+    holdSeconds: 0.9, // Space
+    springBackMs: 350,
+    keepArmed: 0.93, // once full, the thumb may slip back this far and still press
+    tremble: 0.06, // m. The PRD's 1 to 2 cm is a fifth of a pixel at this distance
+    clickVibrateMs: 10,
+  },
+  /** The Press. Times in ms from letting go of the cord. */
+  slam: {
+    breathEnd: 140,
+    slamEnd: 230,
+    freezeEnd: 300,
+    bounceEnd: 800,
+    swingEnd: 1200,
+    revealStart: 600,
+    revealEnd: 1500,
+    prideEnd: 2200,
+    stretch: 0.06,
+    dim: 0.15,
+    squashTo: 1.6, // m
+    finalThickness: 2, // m
+    slamPower: 3, // higher starts slower and ends faster
+    wobbles: 2,
+    bulge: 0.045, // how much wider the clay gets when flattest
+    shake: 0.4, // m
+    shakeMs: 250,
+    vibrateMs: 45,
+    dust: 130,
+    sweep: 0.55, // share of the Reveal the light takes to reach the back
+    glowPeak: 2.5,
+    glowNewest: 0.25,
+    glowOld: 0.08,
+  },
+  sun: {
+    sizePx: 72,
+    topPx: 82, // centre, below the safe area
+    hoverAt: 13, // m above the clay at full pull
+    pulledScale: 1.5,
+    discRadius: 16.4, // m
+    discHeight: 0.5,
+    discOpacity: 0.55,
+  },
+  sound: {
+    level: 0.95,
+    thumpFrom: 110,
+    thumpTo: 45,
+    thumpFall: 0.25, // s
+    thumpTail: 0.55,
+    thumpLevel: 1.1,
+    thumpDrive: 2.6, // warm overtones, so a small phone speaker can play it
+    burstLevel: 0.7,
+    burstFilter: 420,
+    burstTime: 0.13,
+    clickLevel: 0.22,
+  },
   input: {
     pourOffsetPx: 56, // the pour point sits above a finger, never above a mouse
     idleTurn: 2, // degrees a second
@@ -55,17 +108,23 @@ export const TUNING = {
     pitch: 50, // degrees down
     islandWidth: 0.86, // share of screen width
     maxIslandHeight: 0.7, // island width as share of screen height, for wide screens
+    sidePitch: 8,
+    sideZoom: 0.46, // distance as share of the view from above
+    sideTarget: -2, // m, the middle of the new layer
+    prideZoom: 1,
+    prideTarget: -8,
     islandCentre: 0.45, // share of screen height
     maxPixelRatio: 2,
   },
   look: {
     bedThickness: 3, // m
     layerThickness: 2, // m
-    towerLayers: 12,
+    towerLayers: 12, // drawn at once, and ready-made at the start
+    maxLayers: 2048,
     smoothPasses: 2,
     surfaceEase: 20, // how fast the drawn surface follows the grid, per second
     occlusion: 0.6,
-    maxBeads: 900,
+    maxBeads: 500,
     beadsPerPourStep: 13,
     particles: 400,
     spillEvery: 2, // one particle for this many spilled grains
@@ -77,6 +136,7 @@ export const TUNING = {
     popDamping: 5.5,
     shadowMap: 1024,
     sunFrom: [-24, 27, 6], // direction of the light, m
+    duskSunFrom: [-31, 11, 9],
     sunStrength: 3.1,
     skyStrength: 1.15,
   },
@@ -92,5 +152,14 @@ export const TUNING = {
     sunLight: 0xffe6c4,
     skyFill: 0xdcecff,
     groundFill: 0xd8a888,
+    sun: 0xffd873,
+    sunDusk: 0xff9a4d,
+    dustPale: 0xe9dac6,
+    duskTop: 0x5d5c94,
+    duskMiddle: 0xee9a80,
+    duskBottom: 0xf9cfa6,
+    duskLight: 0xffa468,
+    /** Clay, glass, crystal, fern, agate, amber, jade, opal. */
+    results: [0xd9c7b0, 0xf2d9a0, 0x9bd8f0, 0x5e8c4a, 0xe0a94f, 0xe8962e, 0x3fa796, 0xede7f6],
   },
 };

@@ -6,6 +6,9 @@ interface KalState {
   placed: number;
   spilled: number;
   grains: number;
+  layers: number;
+  pull: number;
+  clock: number;
   drawCalls: number;
   triangles: number;
 }
@@ -52,4 +55,53 @@ test('loads cleanly and pours by touch', async ({ page, context, baseURL }) => {
   expect(after.drawCalls).toBeLessThanOrEqual(60);
   expect(after.triangles).toBeLessThanOrEqual(120_000);
   expect(problems).toEqual([]);
+});
+
+test('pulls the cord: 60% springs back, a full pull adds exactly one layer', async ({ page, context }) => {
+  await page.goto('/?debug=1&seed=123');
+  await page.waitForFunction(() => '__kal' in window);
+  const cdp = await context.newCDPSession(page);
+  const x = 346;
+  const y = 844 * 0.58;
+
+  await touch(cdp, 'touchStart', x, y);
+  await touch(cdp, 'touchMove', x, y + 844 * 0.26 * 0.7); // thumb travel for about 60%
+  const pulled = (await state(page)).pull;
+  expect(pulled).toBeGreaterThan(0.55);
+  expect(pulled).toBeLessThan(0.65);
+  await touch(cdp, 'touchEnd');
+  await expect.poll(async () => (await state(page)).pull).toBe(0);
+  expect((await state(page)).clock).toBe(-1);
+
+  await touch(cdp, 'touchStart', x, y);
+  await touch(cdp, 'touchMove', x, y + 200);
+  await touch(cdp, 'touchMove', x, y + 310);
+  await touch(cdp, 'touchEnd');
+  expect((await state(page)).clock).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await state(page)).layers, { timeout: 40_000 }).toBe(1);
+  await page.waitForTimeout(500);
+  expect((await state(page)).layers).toBe(1);
+});
+
+test('shows every moment of the Press', async ({ page }, info) => {
+  await page.goto('/?debug=1&seed=5');
+  await page.waitForFunction(() => '__kal' in window);
+  await page.evaluate(() => {
+    const k = (window as unknown as { __kal: { pour(m: number, x: number, y: number, n: number): void } }).__kal;
+    for (let i = 0; i < 40; i++) {
+      k.pour(1, 24, 44, 33);
+      k.pour(2, 42, 46, 33);
+      k.pour(3, 33, 52, 33);
+    }
+  });
+  await expect.poll(async () => (await state(page)).state, { timeout: 40_000 }).toBe('play');
+  for (const ms of [0, 230, 700, 1200, 2000]) {
+    await page.evaluate((t) => (window as unknown as { __kal: { seek(t: number): void } }).__kal.seek(t), ms);
+    await page.waitForTimeout(300);
+    const s = await state(page);
+    expect(s.clock).toBe(ms);
+    expect(s.drawCalls).toBeLessThanOrEqual(60);
+    expect(s.triangles).toBeLessThanOrEqual(120_000);
+    await page.screenshot({ path: info.outputPath(`press-${String(ms).padStart(4, '0')}.png`), scale: 'css' });
+  }
 });

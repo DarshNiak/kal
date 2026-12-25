@@ -312,6 +312,11 @@ export class Grid {
     }
   }
 
+  /** Tell the view that cells changed outside a step. */
+  touch(): void {
+    this.version++;
+  }
+
   count(): number {
     let n = 0;
     for (let i = 0; i < this.cells.length; i++) if (this.cells[i]) n++;

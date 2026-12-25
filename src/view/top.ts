@@ -173,6 +173,14 @@ export class TopView {
     this.group.add(land, sea);
   }
 
+  /** A new day: the ground is flat at once, while the old colours melt away. */
+  reset(): void {
+    this.solid.fill(0);
+    this.water.fill(-CH);
+    this.surface.fill(0);
+    this.seen = -1;
+  }
+
   private texture(data: Uint16Array | Uint8Array, type: THREE.TextureDataType): THREE.DataTexture {
     const t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, N, N, THREE.RGBAFormat, type);
     t.magFilter = t.minFilter = THREE.LinearFilter;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Day } from './game/loop';
+import type { Game } from './game/loop';
 import type { Material } from './sim/grid';
 import { N } from './sim/grid';
 import { TUNING } from './tuning';
@@ -39,11 +39,13 @@ export class Input {
     private readonly rig: CameraRig,
     private readonly top: TopView,
     private readonly jars: JarView,
+    private readonly game: Game,
   ) {
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.moveTo(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', (e) => this.up(e));
+    window.addEventListener('pointerdown', () => game.skip(), true); // before anything else sees the tap
     window.addEventListener('blur', () => this.release());
     window.addEventListener('keydown', (e) => this.key(e, true));
     window.addEventListener('keyup', (e) => this.key(e, false));
@@ -54,7 +56,7 @@ export class Input {
   }
 
   private down(e: PointerEvent): void {
-    if (this.pointer !== -1 || e.button !== 0) return;
+    if (this.pointer !== -1 || e.button !== 0 || this.game.pressing) return;
     this.pointer = e.pointerId;
     this.canvas.setPointerCapture(e.pointerId);
     this.offset = e.pointerType === 'mouse' ? 0 : I.pourOffsetPx;
@@ -109,7 +111,12 @@ export class Input {
     return Math.hypot(this.p.x, this.p.z);
   }
 
-  update(day: Day, dt: number): void {
+  update(dt: number): void {
+    const { day } = this.game;
+    if (this.game.pressing) {
+      this.spin = this.dragged = 0;
+      return;
+    }
     const keys = Number(this.keyA) - Number(this.keyD);
     const rad = Math.PI / 180;
     if (this.mode === 'turn') {

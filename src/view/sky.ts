@@ -2,16 +2,22 @@ import * as THREE from 'three';
 import { NOISE } from '../shaders/common';
 import { TUNING } from '../tuning';
 
+const C = TUNING.colours;
+
 /** A vertical gradient over slow clouds. One palette for now; all eight arrive in M6. */
 export class SkyView {
   readonly mesh: THREE.Mesh;
+  /** Shared with the tower, which fades into the same colour. */
+  readonly bottom = { value: new THREE.Color(C.skyBottom) };
   private readonly uniforms = {
-    uTop: { value: new THREE.Color(TUNING.colours.skyTop) },
-    uMiddle: { value: new THREE.Color(TUNING.colours.skyMiddle) },
-    uBottom: { value: new THREE.Color(TUNING.colours.skyBottom) },
+    uTop: { value: new THREE.Color() },
+    uMiddle: { value: new THREE.Color() },
+    uBottom: this.bottom,
     uTime: { value: 0 },
     uAspect: { value: 1 },
   };
+  private readonly from = [C.skyTop, C.skyMiddle, C.skyBottom].map((c) => new THREE.Color(c));
+  private readonly to = [C.duskTop, C.duskMiddle, C.duskBottom].map((c) => new THREE.Color(c));
 
   constructor() {
     const g = new THREE.BufferGeometry();
@@ -36,7 +42,7 @@ export class SkyView {
             float n = vnoise(p + vec2(uTime * 0.03, 0.0)) * 0.6 + vnoise(p * 2.1 + vec2(uTime * 0.05, 4.0)) * 0.4;
             // Paper-like clouds: soft edge, thicker towards the bottom.
             float cloud = smoothstep(0.52, 0.62, n + 0.22 * (1.0 - y) - 0.06);
-            c = mix(c, mix(uBottom, vec3(1.0), 0.35), cloud * mix(0.75, 0.28, y));
+            c = mix(c, mix(uBottom, vec3(dot(uBottom, vec3(0.34))), 0.35), cloud * mix(0.75, 0.28, y));
             gl_FragColor = vec4(c, 1.0);
             #include <colorspace_fragment>
           }`,
@@ -46,8 +52,13 @@ export class SkyView {
     this.mesh.renderOrder = -1;
   }
 
-  update(time: number, aspect: number): void {
-    this.uniforms.uTime.value = time;
-    this.uniforms.uAspect.value = aspect;
+  /** `dusk` 0 is day, 1 is sunset. `light` dims everything. */
+  update(time: number, aspect: number, dusk: number, light: number): void {
+    const u = this.uniforms;
+    u.uTime.value = time;
+    u.uAspect.value = aspect;
+    u.uTop.value.lerpColors(this.from[0]!, this.to[0]!, dusk).multiplyScalar(light);
+    u.uMiddle.value.lerpColors(this.from[1]!, this.to[1]!, dusk).multiplyScalar(light);
+    u.uBottom.value.lerpColors(this.from[2]!, this.to[2]!, dusk).multiplyScalar(light);
   }
 }
