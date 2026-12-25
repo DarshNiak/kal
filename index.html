@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#8fc4dc" />
+    <title>Kal</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='6' width='24' height='6' rx='3' fill='%23f0c878'/%3E%3Crect x='4' y='13' width='24' height='6' rx='3' fill='%236fc3e6'/%3E%3Crect x='4' y='20' width='24' height='6' rx='3' fill='%236d9a50'/%3E%3C/svg%3E" />
+    <style>html,body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#f4dccb;height:100%;margin:0;position:fixed;inset:0;overflow:hidden}#world{touch-action:none;width:100%;height:100%;display:block;position:absolute;inset:0}#jars{left:env(safe-area-inset-left);bottom:calc(env(safe-area-inset-bottom) + 14px);pointer-events:none;justify-content:space-evenly;width:75%;max-width:420px;display:flex;position:absolute}.jar{pointer-events:auto;cursor:pointer;touch-action:none;opacity:.86;transform-origin:50% 100%;filter:drop-shadow(0 3px 3px #78503c40);background:0 0;border:0;width:72px;height:88px;padding:0;transition:transform .28s cubic-bezier(.3,1.9,.5,1),opacity .2s,filter .2s;transform:scale(.92)}.jar.on{opacity:1;filter:drop-shadow(0 9px 7px #78503c59);transform:translateY(-9px)scale(1.06)}.jar:focus{outline:none}.jar:focus-visible{outline-offset:2px;border-radius:18px;outline:3px solid #fff}.jar canvas{pointer-events:none;width:100%;height:100%;display:block}#cord{right:calc(env(safe-area-inset-right) + 4px);width:64px;height:0;position:absolute;top:0}#rope{transform-origin:0 0;will-change:transform;pointer-events:none;background:linear-gradient(90deg,#a87a55,#e0b98c 45%,#a87a55);width:6px;height:100px;position:absolute;top:0;left:29px}#handle{cursor:grab;touch-action:none;will-change:transform;background:radial-gradient(circle,#fff3cf 0 22%,#0000 23%),radial-gradient(circle at 36% 30%,#ffd98a,#f3a552 58%,#d67f3c);border:0;border-radius:50%;width:64px;height:64px;padding:0;position:absolute;top:0;left:0;box-shadow:0 6px 12px #78463259,inset 0 -4px 7px #a0461e59}#handle:active{cursor:grabbing}#handle:focus{outline:none}#cord,#jars{transition:opacity .3s}.pressing #cord,.pressing #jars{opacity:0}.pressing .jar,.pressing #handle{pointer-events:none}#mute{left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 10px);cursor:pointer;touch-action:none;color:#7d5a48;background:#ffffff61;border:0;border-radius:50%;width:44px;height:44px;padding:10px;position:absolute}#mute svg{pointer-events:none;width:24px;height:24px;display:block}#mute .off,#mute[aria-pressed=true] .on{display:none}#mute[aria-pressed=true] .off{display:inline}#mute:focus{outline:none}#mute:focus-visible{outline:3px solid #fff}#finger{opacity:0;pointer-events:none;transform-origin:21px 5px;will-change:transform, opacity;filter:drop-shadow(0 5px 6px #5a322866);width:60px;height:78px;position:absolute;top:0;left:0}#safe{height:env(safe-area-inset-top);visibility:hidden;width:0;position:absolute;top:0}</style>
+    <script type="module" crossorigin src="./assets/index-nbLkD35q.js"></script>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="cord"><div id="rope"></div><button id="handle" aria-label="Pull the sun down" tabindex="-1"></button></div>
+    <div id="jars"></div>
+    <button id="mute" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+        <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+        <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+      </svg>
+    </button>
+    <svg id="finger" viewBox="0 0 60 78" aria-hidden="true">
+      <path d="M14 11a7 7 0 0 1 14 0v23l17 4.5c6 1.6 9 5.5 8.300 11.500l-1.800 14c-1 7-5 11-12 11H27c-5 0-8.500-2-11.500-6L4.500 53c-2.500-3.500-2-7.500 1-9.500s6-1 8.500 2z" fill="#fff" fill-opacity=".93" stroke="#d9a58c" stroke-width="2" stroke-linejoin="round" />
+    </svg>
+    <div id="safe"></div>
+  </body>
+</html>
