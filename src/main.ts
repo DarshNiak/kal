@@ -70,9 +70,11 @@ let full = 0;
 let leaveSwing = 0;
 let leavePride = 0;
 let leaveDusk = 0;
+let leaveClear = 0;
 
 const game = new Game(seed, {
   armed() {
+    leaveClear = 0;
     sound.click();
     vibrate(TUNING.cord.clickVibrateMs);
   },
@@ -90,6 +92,7 @@ const game = new Game(seed, {
     leaveSwing = now.swing;
     leavePride = now.pride;
     leaveDusk = 1;
+    leaveClear = now.clear;
     tower.add(game.layers[game.layers.length - 1]!);
     top.reset();
     plants.reset();
@@ -179,8 +182,10 @@ function frame(at: number): void {
   plants.update(day.grid, time, heightAt, squash);
   sky.update(time, window.innerWidth / window.innerHeight, dusk, dim);
 
-  light.position.lerpVectors(dayFrom, duskFrom, dusk);
-  light.color.lerpColors(dayLight, duskLight, dusk);
+  // After the slam the light clears while the sky stays at sunset, so colours can be read.
+  const tint = dusk * (1 - S.clearLight * (f ? f.clear : leaveClear));
+  light.position.lerpVectors(dayFrom, duskFrom, tint);
+  light.color.lerpColors(dayLight, duskLight, tint);
   light.intensity = K.sunStrength * dim;
   fill.intensity = K.skyStrength * dim;
   if (f) rig.pose(f.swing, f.pride, f.shakeX, f.shakeY);

@@ -73,6 +73,10 @@ export const TUNING = {
     glowPeak: 2.5,
     glowNewest: 0.25,
     glowOld: 0.08,
+    clearLight: 0.6, // how much of the sunset tint leaves the light, so the pattern shows its true colours
+    bloomSprites: 56,
+    bloomSize: 3.4, // m
+    bloomLevel: 0.3,
   },
   sun: {
     sizePx: 72,
@@ -119,6 +123,7 @@ export const TUNING = {
   look: {
     bedThickness: 3, // m
     layerThickness: 2, // m
+    edgeBulge: 0.06, // m, in and out
     towerLayers: 12, // drawn at once, and ready-made at the start
     maxLayers: 2048,
     smoothPasses: 2,
@@ -160,6 +165,7 @@ export const TUNING = {
     duskBottom: 0xf9cfa6,
     duskLight: 0xffa468,
     /** Clay, glass, crystal, fern, agate, amber, jade, opal. */
+    agate: [0xf5e6c8, 0xe0a94f, 0x3e9aa5],
     results: [0xd9c7b0, 0xf2d9a0, 0x9bd8f0, 0x5e8c4a, 0xe0a94f, 0xe8962e, 0x3fa796, 0xede7f6],
   },
 };

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { PressFrame } from '../game/timeline';
-import { NOISE } from '../shaders/common';
-import { STRIPE } from '../shaders/tower';
+import { BLOOM_FRAGMENT, BLOOM_VERTEX, LAYER_DATA, RELIEF, STRIPE } from '../shaders/tower';
 import type { Pressed } from '../sim/press';
 import { TUNING } from '../tuning';
 import type { SkyView } from './sky';
@@ -57,6 +56,7 @@ export class TowerView {
   readonly bed: THREE.Mesh;
   private readonly data = new Uint8Array(WEDGES * L.maxLayers * 4);
   private readonly texture: THREE.DataTexture;
+  private readonly bloom: THREE.Mesh;
   private count = 0;
   private readonly u;
 
@@ -66,11 +66,13 @@ export class TowerView {
       uLayers: { value: this.texture },
       uRows: { value: L.maxLayers },
       uResults: { value: TUNING.colours.results.map((c) => new THREE.Color(c)) },
+      uAgate: { value: TUNING.colours.agate.map((c) => new THREE.Color(c)) },
       uCloud: sky.bottom,
       uCount: { value: 0 },
       uReveal: { value: 0 },
       uShine: { value: -1 },
       uFront: { value: 0 },
+      uSquash: { value: 0 },
     };
 
     const bedShape = lathe(BED);
@@ -88,16 +90,65 @@ export class TowerView {
     tower.receiveShadow = true;
     tower.frustumCulled = false;
     tower.renderOrder = 1; // it melts into the sky, so it comes after everything solid
-    this.group.add(this.bed, tower);
+    this.bloom = this.makeBloom();
+    this.group.add(this.bed, tower, this.bloom);
+  }
+
+  private makeBloom(): THREE.Mesh {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    const n = S.bloomSprites;
+    g.setAttribute('aAngle', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * Math.PI * 2 - Math.PI), 1));
+    g.instanceCount = n;
+    const mesh = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        vertexShader: BLOOM_VERTEX,
+        fragmentShader: BLOOM_FRAGMENT,
+        uniforms: {
+          ...this.u,
+          uSweep: { value: S.sweep },
+          uRadius: { value: R + 0.9 },
+          uSize: { value: S.bloomSize },
+          uLevel: { value: S.bloomLevel },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    mesh.position.y = D / 2;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    return mesh;
   }
 
   private clay(bed: boolean): THREE.MeshStandardMaterial {
     const m = new THREE.MeshStandardMaterial({ color: TUNING.colours.clay, roughness: 0.9, transparent: !bed });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
+      const thick = (bed ? T : D).toFixed(2);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-        .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvAt = transformed;');
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vAt;
+          uniform float uCount;
+          ${bed ? 'uniform float uSquash;' : ''}
+          ${LAYER_DATA}`,
+        )
+        .replace(
+          '#include <morphtarget_vertex>',
+          `#include <morphtarget_vertex>
+          vAt = transformed;
+          {
+            float slot = ${bed ? '-1.0' : `clamp(floor(-vAt.y / ${thick}), 0.0, ${(L.towerLayers - 1).toFixed(1)})`};
+            float h = vAt.y / ${thick} + ${bed ? '0.0' : 'slot + 1.0'};
+            float out_ = lump(max(0.0, uCount - 1.0 - slot), atan(vAt.z, vAt.x), h) * ${L.edgeBulge.toFixed(3)} ${bed ? '* uSquash' : ''};
+            transformed.xz *= 1.0 + out_ / max(1.0, length(vAt.xz));
+          }`,
+        );
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
@@ -105,45 +156,62 @@ export class TowerView {
           varying vec3 vAt;
           uniform vec3 uCloud;
           uniform float uCount, uReveal, uShine, uFront;
-          ${NOISE}${STRIPE}`,
+          ${LAYER_DATA}${STRIPE}`,
         )
         .replace(
           '#include <color_fragment>',
           `float angle = atan(vAt.z, vAt.x);
-          vec3 speck = vec3(0.95 + 0.08 * vnoise(vec2(angle * 12.0, vAt.y * 0.8)));
-          speck *= 1.0 - 0.08 * smoothstep(0.93, 0.99, hash21(floor(vec2(angle * 105.0, vAt.y * 7.0))));
-          float glow;
+          vec3 facingN = normalize(vNormal);
+          float facing = clamp(dot(facingN, normalize(vViewPosition)), 0.0, 1.0);
+          float glow = 0.0, relief = 0.0, gloss = 0.0;
           vec3 hot = vec3(0.0);
           ${
             bed
-              ? `float h = clamp(vAt.y / ${T.toFixed(2)}, 0.0, 1.0);
-          vec3 c = stripe(uCount, angle, h);
+              ? `float h = clamp(vAt.y / ${thick}, 0.0, 1.0);
+          diffuseColor.rgb = clayLook(diffuseColor.rgb, vec2((angle / 6.2831853 + 0.5) * AROUND, vAt.y)).c;
           // The light enters at the front and runs round both sides to the back.
           float away = abs(mod(angle - uFront + 9.42477796, 6.2831853) - 3.14159265) / 3.14159265;
           float lit = (uReveal - away * ${S.sweep.toFixed(3)}) / ${(1 - S.sweep).toFixed(3)};
-          float cool = clamp(lit, 0.0, 1.0);
-          float on = smoothstep(0.0, 0.06, lit);
-          diffuseColor.rgb = mix(diffuseColor.rgb, c, on);
-          glow = on * mix(${S.glowPeak.toFixed(2)}, ${S.glowNewest.toFixed(2)}, smoothstep(0.05, 1.0, cool));
-          hot = mix(vec3(1.0, 0.86, 0.6), c, smoothstep(0.05, 0.7, cool)) * glow;`
-              : `float slot = clamp(floor(-vAt.y / ${D.toFixed(1)}), 0.0, ${(L.towerLayers - 1).toFixed(1)});
-          float h = clamp(vAt.y / ${D.toFixed(1)} + slot + 1.0, 0.0, 1.0);
-          diffuseColor.rgb = stripe(max(0.0, uCount - 1.0 - slot), angle, h);
+          if (lit > 0.0) {
+            Look k = stripe(uCount, angle, h, facing, facingN.x);
+            float cool = clamp(lit, 0.0, 1.0);
+            float on = smoothstep(0.0, 0.06, lit);
+            diffuseColor.rgb = mix(diffuseColor.rgb, k.c, on);
+            gloss = k.gloss * on;
+            relief = k.relief * on;
+            glow = on * mix(${S.glowPeak.toFixed(2)}, ${S.glowNewest.toFixed(2)}, smoothstep(0.05, 1.0, cool));
+            hot = mix(vec3(1.0, 0.86, 0.6), k.c, smoothstep(0.05, 0.7, cool)) * glow * (1.0 + k.light);
+            hot += k.c * k.light * 0.35 * on;
+          }`
+              : `float slot = clamp(floor(-vAt.y / ${thick}), 0.0, ${(L.towerLayers - 1).toFixed(1)});
+          float h = clamp(vAt.y / ${thick} + slot + 1.0, 0.0, 1.0);
+          Look k = stripe(max(0.0, uCount - 1.0 - slot), angle, h, facing, facingN.x);
+          diffuseColor.rgb = k.c;
+          gloss = k.gloss;
+          relief = k.relief;
           glow = slot < 0.5 ? ${S.glowNewest.toFixed(2)} : ${S.glowOld.toFixed(2)};
-          hot = diffuseColor.rgb * glow;`
+          hot = k.c * (glow * (1.0 + k.light) + k.light * (slot < 0.5 ? 0.35 : 0.18));`
           }
           float seam = smoothstep(0.0, 0.09, h) * smoothstep(1.0, 0.91, h);
-          diffuseColor.rgb *= speck * ${bed ? 'mix(1.0, 0.62 + 0.38 * seam, step(0.001, uReveal))' : '(0.62 + 0.38 * seam)'};
+          float shut = ${bed ? 'mix(1.0, 0.62 + 0.38 * seam, step(0.001, uReveal))' : '0.62 + 0.38 * seam'};
+          diffuseColor.rgb *= shut;
+          hot *= shut;
           // One soft shine runs down the tower.
           float depth = ${bed ? `(1.0 - h) * ${D.toFixed(1)}` : `${D.toFixed(1)} - vAt.y`};
-          hot += vec3(1.0, 0.9, 0.7) * 0.5 * exp(-pow((depth - uShine) / 1.3, 2.0));`,
+          hot += vec3(1.0, 0.9, 0.7) * (0.35 + 0.3 * gloss) * exp(-pow((depth - uShine) / 1.3, 2.0));`,
         )
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.32, gloss);')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${RELIEF}`)
         .replace(
           '#include <opaque_fragment>',
           `outgoingLight += hot;
-          ${bed ? '' : `float gone = smoothstep(9.0, ${(L.towerLayers * D - 1).toFixed(1)}, -vAt.y);
+          ${
+            bed
+              ? ''
+              : `float gone = smoothstep(9.0, ${(L.towerLayers * D - 1).toFixed(1)}, -vAt.y);
           outgoingLight = mix(outgoingLight, uCloud, gone);
-          diffuseColor.a = 1.0 - gone * gone;`}
+          diffuseColor.a = 1.0 - gone * gone;`
+          }
           #include <opaque_fragment>`,
         );
     };
@@ -180,6 +248,8 @@ export class TowerView {
     this.group.position.y = -T + lift;
     this.bed.scale.set(wide, Math.max(0.01, height / T), wide);
     this.bed.morphTargetInfluences![0] = squash;
+    this.u.uSquash.value = squash;
+    this.bloom.visible = !!f && f.reveal > 0 && f.reveal < 1;
     this.u.uReveal.value = f ? f.reveal : 0;
     this.u.uShine.value = f && f.shine > 0 ? -3 + f.shine * (L.towerLayers * D + 3) : -99;
     this.u.uFront.value = Math.atan2(Math.cos(turn), -Math.sin(turn)); // towards the camera

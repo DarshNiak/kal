@@ -24,6 +24,8 @@ export interface PressFrame {
   /** Progress of the Reveal and of the shine running down the tower. */
   reveal: number;
   shine: number;
+  /** 0 = sunset light, 1 = clear light on the new edge. */
+  clear: number;
   /** Nothing may move. */
   frozen: boolean;
 }
@@ -41,6 +43,7 @@ export const newFrame = (): PressFrame => ({
   pride: 0,
   reveal: 0,
   shine: 0,
+  clear: 0,
   frozen: false,
 });
 
@@ -86,6 +89,7 @@ export function pressFrame(ms: number, full: number, out: PressFrame): PressFram
   out.pride = ease(part(ms, S.revealEnd, S.prideEnd - 150));
   out.reveal = part(ms, S.revealStart, S.revealEnd);
   out.shine = part(ms, S.revealEnd, S.prideEnd);
+  out.clear = ease(part(ms, S.revealStart, S.swingEnd));
   out.frozen = ms >= S.slamEnd && ms < S.freezeEnd;
   return out;
 }
