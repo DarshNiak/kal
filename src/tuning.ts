@@ -64,7 +64,7 @@ export const TUNING = {
     towerLayers: 12,
     smoothPasses: 2,
     surfaceEase: 20, // how fast the drawn surface follows the grid, per second
-    occlusion: 0.42,
+    occlusion: 0.6,
     maxBeads: 900,
     beadsPerPourStep: 13,
     particles: 400,
@@ -76,6 +76,9 @@ export const TUNING = {
     popSpeed: 11,
     popDamping: 5.5,
     shadowMap: 1024,
+    sunFrom: [-24, 27, 6], // direction of the light, m
+    sunStrength: 3.1,
+    skyStrength: 1.15,
   },
   colours: {
     clay: 0xd9c7b0,
