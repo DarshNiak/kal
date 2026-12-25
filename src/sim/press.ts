@@ -83,3 +83,13 @@ export function pressGrid(grid: Grid, seed: number): Pressed {
   }
   return { layer: { v: 1, seed: seed >>> 0, wedges }, results };
 }
+
+/** The results in a stripe, most common first. */
+export function resultsByShare(results: Uint8Array): Result[] {
+  const count = new Array<number>(8).fill(0);
+  for (const r of results) count[r]!++;
+  return count
+    .map((_, r) => r as Result)
+    .filter((r) => count[r]! > 0)
+    .sort((a, b) => count[b]! - count[a]! || a - b);
+}

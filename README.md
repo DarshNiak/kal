@@ -17,8 +17,8 @@ A browser game where every real day becomes one layer of your world. Step 1 buil
 - [x] M2 simulation, sky blobs, press rules
 - [x] M3 top surface, jars, pouring, turning 
 - [x] M4 cord, sun, the Press with plain colours, thump
-- [x] M5 patterns, tower, reveal (**waiting for the owner: can you point at the edge and say what you poured there?**)
-- [ ] M6 sound, vibration, hints, skies
+- [x] M5 patterns, tower, reveal
+- [x] M6 sound, vibration, hints, skies (**to try: can someone new press with no help?**)
 - [ ] M7 speed, reduced motion, debug and playtest modes
 
 ## Develop

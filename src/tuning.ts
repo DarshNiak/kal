@@ -99,6 +99,24 @@ export const TUNING = {
     burstFilter: 420,
     burstTime: 0.13,
     clickLevel: 0.22,
+    pourLevels: [0.3, 0.42, 0.5], // sand, water, seeds
+    pourFade: 0.05, // s
+    plopLevel: 0.5,
+    plopPitches: [150, 230, 120], // Hz: sand, water, seeds
+    plopSpread: 0.15,
+    creakLevel: 0.8,
+    creakFrom: 24, // Hz at the top of the pull
+    creakTo: 62, // Hz at the bottom
+    breathLevel: 0.05,
+    breathTime: 0.12, // s
+    noteGap: 0.09, // s
+    noteLevel: 0.34,
+    noteTail: 1.5, // s
+    shimmerTail: 3.2, // s, opal only
+    /** Clay C3, glass G4, crystal E5, fern A3, agate D4, amber E4, jade G3, opal C5. */
+    notes: [130.81, 392, 659.26, 220, 293.66, 329.63, 196, 523.25],
+    puffLevel: 0.3,
+    puffTime: 0.6, // s
   },
   input: {
     pourOffsetPx: 56, // the pour point sits above a finger, never above a mouse
@@ -106,6 +124,15 @@ export const TUNING = {
     keyTurn: 80, // degrees a second
     turnGlide: 3.5, // how fast a flick dies down, per second
     islandGrabMargin: 1.5, // m around the island that still counts as island
+  },
+  hints: {
+    pourAfter: 2, // s after the first blobs have landed
+    cordAfter: 8, // s after the pour hint, or after the player's own first pour
+    calm: 1.5, // s without a touch before a hint may start
+    pourTime: 2.6, // s, from jar to end of pour
+    cordTime: 2.4,
+    pullTo: 0.5,
+    wiggle: 7, // px
   },
   camera: {
     fov: 28,
@@ -151,18 +178,23 @@ export const TUNING = {
     water: 0x6fc3e6,
     seed: 0x9a6a44,
     plant: 0x6d9a50,
-    skyTop: 0x8fc4dc,
-    skyMiddle: 0xf4dccb,
-    skyBottom: 0xfbeee0,
+    /** Eight skies: day top, middle, bottom, then sunset top, middle, bottom. */
+    skies: [
+      [0x8fc4dc, 0xf4dccb, 0xfbeee0, 0x5d5c94, 0xee9a80, 0xf9cfa6], // clear morning
+      [0xf2b8a0, 0xf9dcc0, 0xfdf0dc, 0x7a4a7e, 0xf08a6c, 0xfbc48e], // peach
+      [0x8fd0bd, 0xe0eccb, 0xf8f5dd, 0x3f6480, 0xe8a184, 0xf6d5a2], // mint
+      [0xb4a8dc, 0xecd3e2, 0xfbeeec, 0x4c4488, 0xd97f9c, 0xf6bfa8], // lavender
+      [0xf0c878, 0xf9e2b4, 0xfdf3da, 0x8a4f62, 0xf2935a, 0xfccf8c], // golden
+      [0xe6a3b4, 0xf7d2cc, 0xfdeee4, 0x5a3f78, 0xe57786, 0xf9bd9c], // rose
+      [0x6fb6c8, 0xc9e2dc, 0xf3f3e4, 0x33507c, 0xd98c8a, 0xf4c6a4], // sea
+      [0xa9bccb, 0xdedfdd, 0xf5f0e8, 0x565b80, 0xcf9490, 0xeccbb4], // pearl
+    ],
     sunLight: 0xffe6c4,
     skyFill: 0xdcecff,
     groundFill: 0xd8a888,
     sun: 0xffd873,
     sunDusk: 0xff9a4d,
     dustPale: 0xe9dac6,
-    duskTop: 0x5d5c94,
-    duskMiddle: 0xee9a80,
-    duskBottom: 0xf9cfa6,
     duskLight: 0xffa468,
     /** Clay, glass, crystal, fern, agate, amber, jade, opal. */
     agate: [0xf5e6c8, 0xe0a94f, 0x3e9aa5],

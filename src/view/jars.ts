@@ -45,6 +45,10 @@ export class JarView {
     });
   }
 
+  boxOf(m: Material): DOMRect {
+    return this.jars[m - 1]!.button.getBoundingClientRect();
+  }
+
   update(left: readonly number[], pouring: number, time: number, dt: number): void {
     for (let i = 0; i < 3; i++) {
       const j = this.jars[i]!;

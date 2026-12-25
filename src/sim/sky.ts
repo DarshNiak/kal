@@ -1,6 +1,6 @@
 import { TUNING } from '../tuning';
 import { N, type Grid, type Material } from './grid';
-import type { Rng } from './rng';
+import { Rng } from './rng';
 
 export interface Blob {
   type: Material;
@@ -45,4 +45,9 @@ export function landBlob(grid: Grid, b: Blob): void {
       for (let k = 0; k < cells; k++) grid.add(b.type, x, y);
     }
   }
+}
+
+/** Which sky a day has. Depends on the seed alone, so a saved layer can show it again. */
+export function skyOf(seed: number): number {
+  return new Rng(seed ^ 0x5ca1ab1e).int(TUNING.colours.skies.length);
 }

@@ -16,6 +16,10 @@ export class Input {
   /** Where the pour would land, in metres on the turning island. */
   readonly spot = new THREE.Vector3();
   pouring = false;
+  /** The player has poured at least once. */
+  hasPoured = false;
+  /** The hint's finger, in CSS px, while it is pouring. */
+  readonly ghost = { on: false, x: 0, y: 0 };
   /** Island turn in radians. */
   turn = 0;
 
@@ -55,6 +59,10 @@ export class Input {
     document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   }
 
+  get busy(): boolean {
+    return this.mode !== 'none' || this.keyA || this.keyD;
+  }
+
   private down(e: PointerEvent): void {
     if (this.pointer !== -1 || e.button !== 0 || this.game.pressing) return;
     this.pointer = e.pointerId;
@@ -66,6 +74,7 @@ export class Input {
     this.spin = 0;
     const onIsland = this.aim(0) <= R + I.islandGrabMargin || this.aim(this.offset) <= R + I.islandGrabMargin;
     this.mode = onIsland ? 'pour' : 'turn';
+    if (onIsland) this.hasPoured = true;
   }
 
   private moveTo(e: PointerEvent): void {
@@ -132,7 +141,13 @@ export class Input {
       this.turn += (this.spin + I.idleTurn * rad) * dt;
     }
 
-    this.pouring = this.mode === 'pour';
+    const ghost = this.ghost.on && this.mode === 'none';
+    if (ghost) {
+      this.px = this.ghost.x;
+      this.py = this.ghost.y;
+      this.offset = I.pourOffsetPx;
+    }
+    this.pouring = ghost || this.mode === 'pour';
     if (!this.pouring) {
       day.stopPour();
       return;

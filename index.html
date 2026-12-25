@@ -68,6 +68,20 @@
       #cord, #jars { transition: opacity 0.3s; }
       .pressing #cord, .pressing #jars { opacity: 0; }
       .pressing .jar, .pressing #handle { pointer-events: none; }
+      #mute {
+        position: absolute; left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 10px);
+        width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 50%; cursor: pointer; touch-action: none;
+        background: rgba(255, 255, 255, 0.38); color: #7d5a48;
+      }
+      #mute svg { display: block; width: 24px; height: 24px; pointer-events: none; }
+      #mute .off, #mute[aria-pressed='true'] .on { display: none; }
+      #mute[aria-pressed='true'] .off { display: inline; }
+      #mute:focus { outline: none; }
+      #mute:focus-visible { outline: 3px solid #fff; }
+      #finger {
+        position: absolute; left: 0; top: 0; width: 60px; height: 78px; opacity: 0; pointer-events: none;
+        transform-origin: 21px 5px; will-change: transform, opacity; filter: drop-shadow(0 5px 6px rgba(90, 50, 40, 0.4));
+      }
       #safe { position: absolute; top: 0; height: env(safe-area-inset-top); width: 0; visibility: hidden; }
     </style>
   </head>
@@ -75,6 +89,16 @@
     <canvas id="world"></canvas>
     <div id="cord"><div id="rope"></div><button id="handle" aria-label="Pull the sun down" tabindex="-1"></button></div>
     <div id="jars"></div>
+    <button id="mute" aria-label="Mute" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+        <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+        <path class="off" d="M16 9.5l5 5M21 9.5l-5 5" />
+      </svg>
+    </button>
+    <svg id="finger" viewBox="0 0 60 78" aria-hidden="true">
+      <path d="M14 11a7 7 0 0 1 14 0v23l17 4.5c6 1.6 9 5.5 8.300 11.500l-1.800 14c-1 7-5 11-12 11H27c-5 0-8.500-2-11.500-6L4.500 53c-2.500-3.500-2-7.500 1-9.500s6-1 8.500 2z" fill="#fff" fill-opacity=".93" stroke="#d9a58c" stroke-width="2" stroke-linejoin="round" />
+    </svg>
     <div id="safe"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

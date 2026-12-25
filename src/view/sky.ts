@@ -4,11 +4,11 @@ import { TUNING } from '../tuning';
 
 const C = TUNING.colours;
 
-/** A vertical gradient over slow clouds. One palette for now; all eight arrive in M6. */
+/** A vertical gradient over slow clouds, in the colours of the day. */
 export class SkyView {
   readonly mesh: THREE.Mesh;
   /** Shared with the tower, which fades into the same colour. */
-  readonly bottom = { value: new THREE.Color(C.skyBottom) };
+  readonly bottom = { value: new THREE.Color() };
   private readonly uniforms = {
     uTop: { value: new THREE.Color() },
     uMiddle: { value: new THREE.Color() },
@@ -16,8 +16,9 @@ export class SkyView {
     uTime: { value: 0 },
     uAspect: { value: 1 },
   };
-  private readonly from = [C.skyTop, C.skyMiddle, C.skyBottom].map((c) => new THREE.Color(c));
-  private readonly to = [C.duskTop, C.duskMiddle, C.duskBottom].map((c) => new THREE.Color(c));
+  private readonly from = [0, 1, 2].map(() => new THREE.Color());
+  private readonly to = [0, 1, 2].map(() => new THREE.Color());
+  private readonly before = [0, 1, 2].map(() => new THREE.Color());
 
   constructor() {
     const g = new THREE.BufferGeometry();
@@ -52,13 +53,29 @@ export class SkyView {
     this.mesh.renderOrder = -1;
   }
 
-  /** `dusk` 0 is day, 1 is sunset. `light` dims everything. */
-  update(time: number, aspect: number, dusk: number, light: number): void {
+  /** Colours for a new day. Last night's sunset stays until `update` lets go of it. */
+  setDay(sky: number): void {
+    const c = C.skies[sky]!;
+    for (let i = 0; i < 3; i++) {
+      this.before[i]!.copy(this.to[i]!);
+      this.from[i]!.set(c[i]!);
+      this.to[i]!.set(c[i + 3]!);
+    }
+  }
+
+  /** `dusk` 0 is day, 1 is sunset; `old` 1 is still last night's sunset. `light` dims everything. */
+  update(time: number, aspect: number, dusk: number, old: number, light: number): void {
     const u = this.uniforms;
     u.uTime.value = time;
     u.uAspect.value = aspect;
-    u.uTop.value.lerpColors(this.from[0]!, this.to[0]!, dusk).multiplyScalar(light);
-    u.uMiddle.value.lerpColors(this.from[1]!, this.to[1]!, dusk).multiplyScalar(light);
-    u.uBottom.value.lerpColors(this.from[2]!, this.to[2]!, dusk).multiplyScalar(light);
+    this.blend(u.uTop.value, 0, dusk, old, light);
+    this.blend(u.uMiddle.value, 1, dusk, old, light);
+    this.blend(u.uBottom.value, 2, dusk, old, light);
+  }
+
+  private readonly evening = new THREE.Color();
+  private blend(out: THREE.Color, i: number, dusk: number, old: number, light: number): void {
+    this.evening.lerpColors(this.to[i]!, this.before[i]!, old);
+    out.lerpColors(this.from[i]!, this.evening, dusk).multiplyScalar(light);
   }
 }

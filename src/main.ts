@@ -3,7 +3,10 @@ import { Sound } from './audio';
 import { Game } from './game/loop';
 import { newFrame, pressFrame } from './game/timeline';
 import { vibrate } from './haptics';
+import { Hints } from './hints';
 import { Input } from './input';
+import { resultsByShare } from './sim/press';
+import { skyOf } from './sim/sky';
 import { starterLayers } from './sim/starter';
 import { TUNING } from './tuning';
 import { CameraRig } from './view/camera';
@@ -71,6 +74,9 @@ let leaveSwing = 0;
 let leavePride = 0;
 let leaveDusk = 0;
 let leaveClear = 0;
+/** Blobs already heard landing today. */
+let plopped = 0;
+let lastPull = 0;
 
 const game = new Game(seed, {
   armed() {
@@ -81,7 +87,7 @@ const game = new Game(seed, {
   press() {
     document.body.classList.add('pressing'); // nothing in front of the show
     input.release();
-    sound.thump(S.slamEnd / 1000);
+    sound.press(resultsByShare(game.current!.results), S.slamEnd / 1000, S.revealStart / 1000);
     full = K.bedThickness + game.day.grid.pile.reduce((a, b) => Math.max(a, b), 0) * TUNING.grid.cellHeight;
     tower.preview(game.current!);
   },
@@ -94,6 +100,9 @@ const game = new Game(seed, {
     leaveDusk = 1;
     leaveClear = now.clear;
     tower.add(game.layers[game.layers.length - 1]!);
+    sky.setDay(skyOf(game.day.seed));
+    sound.newDay();
+    plopped = 0;
     top.reset();
     plants.reset();
     particles.reset();
@@ -102,6 +111,15 @@ const game = new Game(seed, {
 const jars = new JarView(document.querySelector('#jars')!);
 const input = new Input(canvas, rig, top, jars, game);
 const cord = new CordView(document.querySelector('#cord')!, game);
+const hints = new Hints(document.querySelector('#finger')!, game, input, cord, jars);
+sky.setDay(skyOf(seed));
+
+const mute = document.querySelector<HTMLButtonElement>('#mute')!;
+mute.addEventListener('click', () => {
+  sound.setMuted(!sound.muted);
+  mute.setAttribute('aria-pressed', String(sound.muted));
+  mute.blur(); // or Space would press it again
+});
 const heightAt = top.heightAt.bind(top);
 
 for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, () => sound.unlock(), true);
@@ -132,6 +150,7 @@ function frame(at: number): void {
   const move = f?.frozen || game.held ? 0 : dt; // the Freeze stops everything that moves
   time += move;
 
+  hints.update(dt);
   input.update(dt);
   let alpha = 1;
   if (!f) {
@@ -142,7 +161,11 @@ function frame(at: number): void {
     }
     if (backlog >= stepTime) backlog = 0;
     alpha = backlog / stepTime;
+    for (; plopped < day.landed; plopped++) sound.plop(day.blobs[plopped]!.type);
   }
+  sound.pour(f ? 0 : day.pouring);
+  sound.creak(game.pull, f || dt === 0 ? 0 : (game.pull - lastPull) / dt);
+  lastPull = game.pull;
 
   // How far the camera and light still are from the ordinary view.
   const back = Math.min(1, game.dayTime / TUNING.day.cameraReturnMs);
@@ -180,7 +203,7 @@ function frame(at: number): void {
   top.update(day.grid, move, time);
   particles.update(day, alpha, move, heightAt);
   plants.update(day.grid, time, heightAt, squash);
-  sky.update(time, window.innerWidth / window.innerHeight, dusk, dim);
+  sky.update(time, window.innerWidth / window.innerHeight, dusk, f ? 0 : leaveDusk * away, dim);
 
   // After the slam the light clears while the sky stays at sunset, so colours can be read.
   const tint = dusk * (1 - S.clearLight * (f ? f.clear : leaveClear));

@@ -105,3 +105,18 @@ test('shows every moment of the Press', async ({ page }, info) => {
     await page.screenshot({ path: info.outputPath(`press-${String(ms).padStart(4, '0')}.png`), scale: 'css' });
   }
 });
+
+test('teaches without words when nobody touches the screen', async ({ page }) => {
+  await page.goto('/?debug=1&seed=123');
+  await page.waitForFunction(() => '__kal' in window);
+  // The ghost finger really pours sand…
+  await expect.poll(async () => (await state(page)).jars[0]!, { timeout: 40_000 }).toBeLessThan(4000);
+  // …and later really pulls the cord, but only halfway, and never presses.
+  await page.waitForFunction(
+    () => (window as unknown as { __kal: { state(): KalState } }).__kal.state().pull > 0.4,
+    null,
+    { timeout: 40_000 },
+  );
+  await expect.poll(async () => (await state(page)).pull, { timeout: 10_000 }).toBe(0);
+  expect((await state(page)).clock).toBe(-1);
+});

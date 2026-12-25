@@ -8,6 +8,8 @@ const C = TUNING.cord;
 export class CordView {
   private readonly handle: HTMLElement;
   private readonly rope: HTMLElement;
+  /** Sideways swing in px, for the hint. */
+  wiggle = 0;
   private pointer = -1;
   private startY = 0;
   private space = false;
@@ -57,6 +59,19 @@ export class CordView {
     window.addEventListener('blur', () => this.cancel());
   }
 
+  get busy(): boolean {
+    return this.pointer !== -1 || this.space;
+  }
+
+  /** Where the middle of the handle is on screen for a given pull. */
+  place(pull: number): { x: number; y: number } {
+    const box = this.handle.parentElement!.getBoundingClientRect();
+    this.at.x = box.left + 32;
+    this.at.y = window.innerHeight * (C.startHeight + pull * C.travel);
+    return this.at;
+  }
+  private readonly at = { x: 0, y: 0 };
+
   cancel(): void {
     this.pointer = -1;
     this.space = false;
@@ -73,7 +88,7 @@ export class CordView {
     const want = game.pressing ? 0 : game.pull;
     this.shown = game.pressing ? this.shown * Math.exp(-dt * 14) : want;
     const y = window.innerHeight * (C.startHeight + this.shown * C.travel);
-    this.handle.style.transform = `translate3d(0, ${y - 32}px, 0) scale(${game.armed ? 1.12 : 1})`;
-    this.rope.style.transform = `scaleY(${(y - 24) / 100})`;
+    this.handle.style.transform = `translate3d(${this.wiggle}px, ${y - 32}px, 0) scale(${game.armed ? 1.12 : 1})`;
+    this.rope.style.transform = `skewX(${Math.atan(this.wiggle / y)}rad) scaleY(${(y - 24) / 100})`;
   }
 }
